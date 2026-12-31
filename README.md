@@ -17,9 +17,17 @@ A Rust port of [Loop Habit Tracker](https://github.com/iSoron/uhabits) (uHabits)
 | --- | --- |
 | ![New habit form](docs/screenshots/new-habit.png) | ![Settings page](docs/screenshots/settings.png) |
 
-| Dark theme | Mobile |
+| Dark habit list | Dark habit detail |
 | --- | --- |
-| ![Habit list in the dark theme](docs/screenshots/list-dark.png) | ![Habit list on a phone](docs/screenshots/mobile-list.png) |
+| ![Habit list in the dark theme](docs/screenshots/list-dark.png) | ![Meditate detail in the dark theme](docs/screenshots/detail-dark.png) |
+
+| Mobile habit list | Mobile habit detail |
+| --- | --- |
+| ![Habit list on a phone](docs/screenshots/mobile-list.png) | ![Meditate detail on a phone](docs/screenshots/mobile-detail.png) |
+
+| First run | About |
+| --- | --- |
+| ![First run onboarding](docs/screenshots/onboarding.png) | ![About page](docs/screenshots/about.png) |
 
 ## Features
 
