@@ -1,0 +1,34 @@
+[package]
+name = "uhabits-rs"
+version = "0.1.0"
+edition = "2021"
+description = "A Rust port of Loop Habit Tracker (uHabits) as a web and desktop application"
+license = "GPL-3.0-only"
+repository = "https://github.com/TomzxCode/uhabits-rs"
+readme = "README.md"
+
+[dependencies]
+axum = { version = "0.8", features = ["multipart"] }
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4", features = ["derive"] }
+dirs = "6"
+maud = { version = "0.28", features = ["axum"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "process"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["v4"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+form_urlencoded = "1"
+http-body-util = "0.1"
+tower = { version = "0.5", features = ["util"] }
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1
