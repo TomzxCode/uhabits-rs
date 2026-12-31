@@ -201,7 +201,7 @@ pub fn best_streaks(streaks: &[Streak], limit: usize) -> Vec<Streak> {
     let mut sorted = streaks.to_vec();
     sorted.sort_by(|a, b| b.length().cmp(&a.length()).then_with(|| b.end.cmp(&a.end)));
     sorted.truncate(limit);
-    sorted.sort_by(|a, b| b.end.cmp(&a.end));
+    sorted.sort_by_key(|streak| std::cmp::Reverse(streak.end));
     sorted
 }
 

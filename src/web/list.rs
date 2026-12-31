@@ -225,13 +225,7 @@ fn bool_value_label(value: i32, unknown_enabled: bool) -> &'static str {
         YES_MANUAL => "Done",
         YES_AUTO => "Done automatically",
         SKIP => "Skipped",
-        UNKNOWN => {
-            if unknown_enabled {
-                "No data"
-            } else {
-                "Missed"
-            }
-        }
+        UNKNOWN if unknown_enabled => "No data",
         _ => "Missed",
     }
 }
