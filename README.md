@@ -102,6 +102,17 @@ cargo fmt --check
 
 The code is split into `src/domain` (scoring, entry interpolation, streaks, grouping), `src/store` (SQLite persistence, imports, exports, example data), `src/web` (Axum handlers and Maud templates), and `static/` (CSS, JavaScript, icons, service worker). `tests/web.rs` drives the HTTP routes, and the domain tests include test vectors from Loop Habit Tracker for score, interval, and grouping behavior.
 
+## Releasing
+
+Push a version tag to build release archives for Linux, macOS, and Windows and publish a GitHub release:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The Release workflow can also be run manually with an existing tag. It produces static Linux x86_64, macOS Apple silicon, macOS Intel, and Windows x86_64 archives, plus `SHA256SUMS.txt`. Tags with a hyphen, such as `v0.2.0-rc.1`, are published as prereleases.
+
 ## Credits and license
 
 uhabits-rs is licensed under the GNU General Public License v3.0, the same license as Loop Habit Tracker. Loop Habit Tracker (uHabits) was created by Álinson Santos Xavier and contributors. See [NOTICE.md](NOTICE.md) for attribution details.
