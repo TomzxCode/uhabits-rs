@@ -1,3 +1,9 @@
+// Hide the console window when the desktop app starts on Windows.
+#![cfg_attr(
+    all(windows, not(debug_assertions), feature = "desktop"),
+    windows_subsystem = "windows"
+)]
+
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 
