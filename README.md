@@ -111,7 +111,7 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-The Release workflow can also be run manually with an existing tag. It produces static Linux x86_64, macOS Apple silicon, macOS Intel, and Windows x86_64 archives, plus `SHA256SUMS.txt`. Tags with a hyphen, such as `v0.2.0-rc.1`, are published as prereleases.
+The Release workflow can also be run manually with an existing tag. It attaches raw binaries for Linux x86_64, macOS arm64, and Windows x86_64, named `uhabits-rs-<tag>-<platform>` (`.exe` on Windows).
 
 ## Credits and license
 
