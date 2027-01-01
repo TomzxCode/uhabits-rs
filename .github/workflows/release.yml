@@ -110,7 +110,7 @@ jobs:
               extra=(--prerelease)
             fi
             gh release create "$RELEASE_TAG" "${assets[@]}" \
-              --title "uhabits-rs $RELEASE_TAG" \
+              --title "$RELEASE_TAG" \
               --generate-notes \
               --verify-tag \
               "${extra[@]}"
