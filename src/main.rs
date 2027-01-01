@@ -1,14 +1,16 @@
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 
-use clap::{Parser, Subcommand};
+use clap::Parser;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 
-use uhabits_rs::desktop::{self, Launch};
 use uhabits_rs::settings::{settings_path_for, Settings};
 use uhabits_rs::store::Store;
 use uhabits_rs::web::{app, AppState};
+
+#[cfg(feature = "desktop")]
+use uhabits_rs::desktop;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -17,36 +19,29 @@ use uhabits_rs::web::{app, AppState};
     about = "Loop Habit Tracker (uHabits) ported to Rust as a web and desktop application"
 )]
 struct Cli {
-    #[command(subcommand)]
-    command: Option<Command>,
+    /// Run the local web server instead of the desktop window (desktop builds).
+    #[arg(long)]
+    web: bool,
 
     /// SQLite database file. Defaults to <data-dir>/habits.db or UHABITS_DB.
-    #[arg(long, global = true)]
+    #[arg(long)]
     db: Option<PathBuf>,
 
-    /// Directory for the database, settings, and desktop profile.
-    #[arg(long, global = true)]
+    /// Directory for the database and settings.
+    #[arg(long)]
     data_dir: Option<PathBuf>,
 
     /// Load example habits when the database is empty.
-    #[arg(long, global = true)]
+    #[arg(long)]
     demo: bool,
 
-    /// Port for the web server (serve mode). Defaults to 3000 or UHABITS_PORT.
-    #[arg(long, global = true)]
+    /// Port for the web server. Defaults to 3000 or UHABITS_PORT.
+    #[arg(long)]
     port: Option<u16>,
 
-    /// Address to bind in serve mode.
-    #[arg(long, global = true)]
-    bind: Option<IpAddr>,
-}
-
-#[derive(Subcommand, Debug)]
-enum Command {
-    /// Run the local web server (default).
-    Serve,
-    /// Start the server and open it in a standalone desktop window.
-    Desktop,
+    /// Address for the web server to listen on. Defaults to 127.0.0.1 or UHABITS_HOST.
+    #[arg(long, alias = "bind")]
+    host: Option<IpAddr>,
 }
 
 fn default_data_dir() -> PathBuf {
@@ -66,6 +61,30 @@ fn today_override() -> Option<chrono::NaiveDate> {
             eprintln!("Ignoring invalid UHABITS_TODAY={value}: {error}");
             None
         }
+    }
+}
+
+fn resolve_host(cli_host: Option<IpAddr>) -> Result<IpAddr, String> {
+    if let Some(host) = cli_host {
+        return Ok(host);
+    }
+    match std::env::var("UHABITS_HOST") {
+        Ok(value) => value
+            .parse()
+            .map_err(|_| format!("UHABITS_HOST is not a valid IP address: {value}")),
+        Err(_) => Ok(IpAddr::V4(Ipv4Addr::LOCALHOST)),
+    }
+}
+
+fn resolve_port(cli_port: Option<u16>) -> Result<u16, String> {
+    if let Some(port) = cli_port {
+        return Ok(port);
+    }
+    match std::env::var("UHABITS_PORT") {
+        Ok(value) => value
+            .parse()
+            .map_err(|_| format!("UHABITS_PORT is not a valid port: {value}")),
+        Err(_) => Ok(3000),
     }
 }
 
@@ -132,8 +151,23 @@ async fn shutdown_signal() {
     }
 }
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn run_web(state: AppState, host: IpAddr, port: u16) -> Result<(), Box<dyn std::error::Error>> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async move {
+        let listener = TcpListener::bind(SocketAddr::new(host, port)).await?;
+        let address = listener.local_addr()?;
+        println!("Loop Habit Tracker is running at http://{address}");
+        println!("Press Ctrl+C to stop.");
+        axum::serve(listener, app(state))
+            .with_graceful_shutdown(shutdown_signal())
+            .await?;
+        Ok::<(), Box<dyn std::error::Error>>(())
+    })
+}
+
+fn main() {
     tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("uhabits_rs=info")),
@@ -142,62 +176,82 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .init();
 
     let cli = Cli::parse();
-    let state = build_state(&cli)?;
-    let command = cli.command.unwrap_or(Command::Serve);
-
-    match command {
-        Command::Serve => {
-            let port = cli
-                .port
-                .or_else(|| {
-                    std::env::var("UHABITS_PORT")
-                        .ok()
-                        .and_then(|value| value.parse().ok())
-                })
-                .unwrap_or(3000);
-            let bind = cli
-                .bind
-                .unwrap_or(IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
-            let listener = TcpListener::bind(SocketAddr::new(bind, port)).await?;
-            let address = listener.local_addr()?;
-            println!("Loop Habit Tracker is running at http://{address}");
-            println!("Press Ctrl+C to stop.");
-            axum::serve(listener, app(state))
-                .with_graceful_shutdown(shutdown_signal())
-                .await?;
+    let state = match build_state(&cli) {
+        Ok(state) => state,
+        Err(error) => {
+            eprintln!("could not open the database: {error}");
+            std::process::exit(1);
         }
-        Command::Desktop => {
-            let listener = TcpListener::bind(SocketAddr::new(
-                IpAddr::V4(std::net::Ipv4Addr::LOCALHOST),
-                0,
-            ))
-            .await?;
-            let address = listener.local_addr()?;
-            let url = format!("http://{address}");
-            let data_dir = state.data_dir().to_path_buf();
-            println!("Loop Habit Tracker desktop is running at {url}");
-            let server = tokio::spawn(async move {
-                if let Err(error) = axum::serve(listener, app(state)).await {
-                    tracing::error!(%error, "desktop server stopped");
-                }
-            });
-            match desktop::launch(&url, &data_dir)? {
-                Launch::AppWindow(mut child) => {
-                    let status = child.wait().await;
-                    if matches!(status, Ok(status) if !status.success()) {
-                        tracing::warn!("the desktop browser exited with an error; falling back to the default browser");
-                        println!("The app window could not start. Open {url} in a browser, or set UHABITS_BROWSER to a working Chromium browser.");
-                        desktop::open_default_browser(&url);
-                        shutdown_signal().await;
-                    }
-                    server.abort();
-                }
-                Launch::Browser => {
-                    shutdown_signal().await;
-                    server.abort();
-                }
+    };
+
+    #[cfg(feature = "desktop")]
+    {
+        if !cli.web {
+            if let Err(error) = desktop::run(state) {
+                eprintln!("desktop mode failed to start: {error}");
+                std::process::exit(1);
             }
+            return;
         }
     }
-    Ok(())
+
+    let host = match resolve_host(cli.host) {
+        Ok(host) => host,
+        Err(message) => {
+            eprintln!("{message}");
+            std::process::exit(2);
+        }
+    };
+    let port = match resolve_port(cli.port) {
+        Ok(port) => port,
+        Err(message) => {
+            eprintln!("{message}");
+            std::process::exit(2);
+        }
+    };
+    if let Err(error) = run_web(state, host, port) {
+        eprintln!("error: {error}");
+        std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_to_window_mode_without_subcommands() {
+        let cli = Cli::try_parse_from(["uhabits-rs"]).unwrap();
+        assert!(!cli.web);
+        assert!(!cli.demo);
+        assert!(cli.db.is_none());
+        assert!(cli.host.is_none());
+        assert!(cli.port.is_none());
+    }
+
+    #[test]
+    fn accepts_web_mode_and_connection_options() {
+        let cli = Cli::try_parse_from([
+            "uhabits-rs",
+            "--web",
+            "--demo",
+            "--host",
+            "0.0.0.0",
+            "--port",
+            "8080",
+            "--data-dir",
+            "/tmp/uhabits",
+        ])
+        .unwrap();
+        assert!(cli.web);
+        assert!(cli.demo);
+        assert_eq!(cli.host.unwrap().to_string(), "0.0.0.0");
+        assert_eq!(cli.port, Some(8080));
+        assert_eq!(cli.data_dir.unwrap(), PathBuf::from("/tmp/uhabits"));
+    }
+
+    #[test]
+    fn old_desktop_subcommand_is_not_accepted() {
+        assert!(Cli::try_parse_from(["uhabits-rs", "desktop"]).is_err());
+    }
 }

@@ -7,6 +7,10 @@ license = "GPL-3.0-only"
 repository = "https://github.com/TomzxCode/uhabits-rs"
 readme = "README.md"
 
+[features]
+default = ["desktop"]
+desktop = ["dep:tauri"]
+
 [dependencies]
 axum = { version = "0.8", features = ["multipart"] }
 chrono = { version = "0.4", features = ["serde"] }
@@ -16,12 +20,16 @@ maud = { version = "0.28", features = ["axum"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+tauri = { version = "2", optional = true }
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "process"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1", features = ["v4"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
 
 [dev-dependencies]
 form_urlencoded = "1"

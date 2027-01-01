@@ -3,7 +3,7 @@
 [![CI](https://github.com/TomzxCode/uhabits-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/TomzxCode/uhabits-rs/actions/workflows/ci.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 
-A Rust port of [Loop Habit Tracker](https://github.com/iSoron/uhabits) (uHabits) that runs as a local web app or a standalone desktop window. It keeps Loop's habit score, flexible schedules, streaks, and backup formats in one Rust binary with an embedded SQLite database.
+A Rust port of [Loop Habit Tracker](https://github.com/iSoron/uhabits) (uHabits) that runs as a native desktop app or a local web app from the same binary. It keeps Loop's habit score, flexible schedules, streaks, and backup formats in one Rust binary with an embedded SQLite database and a Tauri 2 webview.
 
 ![Habit list in the light theme](docs/screenshots/list-light.png)
 
@@ -40,7 +40,7 @@ A Rust port of [Loop Habit Tracker](https://github.com/iSoron/uhabits) (uHabits)
 - **Themes:** light, dark, AMOLED black, and system default. The layout works on desktop and phone widths.
 - **Reminders:** optional browser notifications while the app is open in a browser or desktop window.
 - **Data:** SQLite backups using Loop's schema version 25, CSV archives with Loop's file layout, and JSON backups. Import Loop SQLite backups or JSON backups from this app.
-- **Web and desktop:** one local server, installable as a PWA, with a `desktop` subcommand that opens it in a standalone Chromium window.
+- **Desktop and web:** the default binary opens a native Tauri 2 desktop window around the local server. Pass `--web` to run the same binary as a server-only web app, which is also installable as a PWA.
 
 ## Run it
 
@@ -48,31 +48,35 @@ A Rust port of [Loop Habit Tracker](https://github.com/iSoron/uhabits) (uHabits)
 cargo run --release -- --demo
 ```
 
-Open <http://127.0.0.1:3000>. `--demo` adds eleven example habits only when the database is empty, so you can explore the charts and calendar right away.
+This opens Loop Habit Tracker in a native desktop window. `--demo` adds eleven example habits only when the database is empty, so you can explore the charts and calendar right away.
+
+Run the same binary as a local web server instead:
 
 ```bash
-# Web server on another port and directory
-cargo run --release -- serve --port 8080 --data-dir ./data
+cargo run --release -- --web --demo
+```
 
-# Standalone desktop window
-cargo run --release -- desktop --demo
+Open <http://127.0.0.1:3000>. In web mode the UI is installable as a PWA from the browser's install option.
+
+The desktop build starts the local server on a random loopback port and loads it in a Tauri 2 webview. The window uses the system webview runtime: WebKitGTK on Linux, WebView2 on Windows, and WKWebView on macOS. On Debian and Ubuntu, building the desktop app needs:
+
+```bash
+sudo apt-get install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf pkg-config
 ```
 
 The default database is `<data-dir>/habits.db`. The data directory defaults to `UHABITS_DATA_DIR`, or the platform data directory (`~/.local/share/uhabits-rs` on Linux, `~/Library/Application Support/uhabits-rs` on macOS, `%APPDATA%\uhabits-rs` on Windows). Settings live beside the database in `habits.db.settings.json`.
-
-Desktop mode starts the server on a random loopback port and opens it in a Chromium app window. It looks for `UHABITS_BROWSER`, then Chromium, Chrome, Brave, Edge, or Vivaldi, and falls back to the system default browser if the app window cannot start. On Linux systems where Chromium's sandbox cannot start (some containers), set `UHABITS_BROWSER_NO_SANDBOX=1`. While the server is running, the same UI can be installed as a PWA from the browser's install option.
 
 ### Options
 
 | Option | Environment | Default | Purpose |
 | --- | --- | --- | --- |
-| `--data-dir` | `UHABITS_DATA_DIR` | platform data directory | Database, settings, and desktop profile directory |
+| `--web` | | off | Run as a server-only web app instead of opening the desktop window |
+| `--data-dir` | `UHABITS_DATA_DIR` | platform data directory | Database and settings directory |
 | `--db` | `UHABITS_DB` | `<data-dir>/habits.db` | SQLite database path |
-| `--port` | `UHABITS_PORT` | `3000` | Web server port in `serve` mode |
-| `--bind` | | `127.0.0.1` | Web server bind address |
+| `--port` | `UHABITS_PORT` | `3000` | Web server port |
+| `--host` | `UHABITS_HOST` | `127.0.0.1` | Web server bind address |
 | `--demo` | | off | Seed example habits when the database is empty |
 | | `UHABITS_TODAY` | today | Freeze the date used by the app (`YYYY-MM-DD`) |
-| | `UHABITS_BROWSER` | auto-detected | Chromium binary used by `desktop` |
 
 ## Data and Loop compatibility
 
@@ -89,7 +93,6 @@ Reminders appear through the browser Notification API only while the app is open
 
 - Reminders need the app to be open. There is no background daemon or push service.
 - Home screen widgets, Android intents, Tasker automation, and Crowdin translations are not included.
-- Desktop mode uses a Chromium app window served by the Rust process instead of a native webview.
 - The interface is in English.
 
 ## Development
@@ -104,14 +107,14 @@ The code is split into `src/domain` (scoring, entry interpolation, streaks, grou
 
 ## Releasing
 
-Push a version tag to build release archives for Linux, macOS, and Windows and publish a GitHub release:
+Push a version tag to build the release binary for Linux, macOS, and Windows and publish a GitHub release:
 
 ```bash
 git tag v0.1.0
 git push origin v0.1.0
 ```
 
-The Release workflow can also be run manually with an existing tag. It attaches raw binaries for Linux x86_64, macOS arm64, and Windows x86_64, named `uhabits-rs-<tag>-<platform>` (`.exe` on Windows).
+The Release workflow can also be run manually with an existing tag. It attaches one raw binary per platform for Linux x86_64, macOS arm64, and Windows x86_64, named `uhabits-rs-<tag>-<platform>` (`.exe` on Windows). Each binary includes both the desktop window and the `--web` server mode.
 
 ## Credits and license
 
